@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>dreamdex — why a fully on-chain CLOB</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #0a0a0a; --ink-2: #444; --ink-3: #777; --line: #e3e3e3;
+    --indigo: #5e68cf; --bid: #1fa873; --ask: #e23752;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #f4f4f4; }
+  body { font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--ink); font-size: 12.5px; line-height: 1.5; }
+  .page {
+    width: 8.5in; min-height: 11in; margin: 24px auto; background: #fff;
+    padding: 0.55in 0.6in; box-shadow: 0 10px 40px rgba(0,0,0,.12);
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  @media print {
+    html, body { background: #fff; }
+    .page { margin: 0; box-shadow: none; width: auto; min-height: auto; }
+    @page { size: letter; margin: 0.45in; }
+  }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+  .mark { font-size: 21px; font-weight: 700; letter-spacing: -0.04em; white-space: nowrap; }
+  .mark span { color: var(--indigo); }
+  .meta { font-size: 10px; color: var(--ink-3); text-align: right; line-height: 1.6; }
+
+  h1 { font-size: 23px; line-height: 1.25; letter-spacing: -0.02em; font-weight: 800; }
+  h1 em { font-style: normal; color: var(--indigo); }
+  .lede { color: var(--ink-2); max-width: 62ch; }
+
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-3); margin-bottom: 8px; font-weight: 700; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { text-align: left; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); padding: 5px 8px; border-bottom: 1.5px solid var(--ink); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td.r, th.r { text-align: right; }
+  tr.hero td { background: #f1f2fc; font-weight: 700; }
+  .ok { color: var(--bid); font-weight: 700; } .bad { color: var(--ask); font-weight: 700; } .warn { color: #b98300; font-weight: 700; }
+
+  ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  li { padding-left: 16px; position: relative; color: var(--ink-2); }
+  li::before { content: "›"; position: absolute; left: 2px; color: var(--indigo); font-weight: 700; }
+  li b { color: var(--ink); }
+  .mono-chip { font-size: 10.5px; background: #f1f2fc; color: var(--indigo); padding: 1px 6px; border-radius: 2px; font-weight: 600; white-space: nowrap; }
+
+  .arch { border: 1.5px solid var(--ink); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 10.5px; }
+  .arch-box { border: 1px solid var(--ink-2); padding: 5px 12px; width: 100%; text-align: center; font-weight: 600; }
+  .arch-box small { display: block; font-weight: 400; color: var(--ink-3); font-size: 9.5px; }
+  .arch-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .arch-box.hl { border-color: var(--indigo); color: var(--indigo); }
+  .arch-arrow { color: var(--ink-3); font-size: 10px; }
+
+  footer { margin-top: auto; border-top: 1.5px solid var(--ink); padding-top: 10px; display: flex; justify-content: space-between; font-size: 9.5px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="mark"><span>{d}</span> dreamdex</div>
+    <div class="meta">a fully on-chain CLOB · built on Somnia, the Agentic L1<br />interactive demo · June 2026</div>
+  </header>
+
+  <div>
+    <h1>An order book is the honest test of a chain.<br /><em>Somnia is the first one that passes it.</em></h1>
+  </div>
+  <p class="lede">Every serious market runs on a central limit order book — and every "DEX" hides it off-chain, because placing, resting, matching and cancelling orders are all transactions, and a real book churns thousands of times a second. dreamdex puts the entire CLOB in consensus: matching, escrow, settlement, even the stop-order trigger. No sequencer, no keeper bots, no oracle multisig.</p>
+
+  <div class="row2">
+    <div>
+      <h2>The same order, four venues</h2>
+      <table>
+        <tr><th>Venue</th><th class="r">Cost / order</th><th class="r">Finality</th><th class="r">Book on-chain</th></tr>
+        <tr><td>Ethereum L1</td><td class="r">$2.85</td><td class="r">13m</td><td class="r bad">impractical</td></tr>
+        <tr><td>Arbitrum / Base</td><td class="r">$0.03</td><td class="r">7m*</td><td class="r warn">rare</td></tr>
+        <tr><td>Off-chain CLOB</td><td class="r">$0†</td><td class="r">50ms</td><td class="r bad">no — trust an operator</td></tr>
+        <tr class="hero"><td>Somnia</td><td class="r">$0.0006</td><td class="r">~0.8s</td><td class="r ok">yes — in consensus</td></tr>
+      </table>
+      <p style="font-size:9px;color:var(--ink-3);margin-top:6px">*to L1 settlement &nbsp;†free because it never touches a contract. Demo figures are illustrative simulations of Somnia's published characteristics (1M+ TPS, sub-second finality, sub-cent fees).</p>
+    </div>
+    <div>
+      <h2>Agentic features, applied</h2>
+      <ul>
+        <li><b>Native Reactivity → keeper-free stops.</b> <span class="mono-chip">ReactiveStopOrder.sol</span> arms a trigger; consensus itself fires it the moment price crosses. Everywhere else this is a Gelato bot you have to trust during a crash.</li>
+        <li><b>Somnia Agents → oracle-free index.</b> The terminal's <span class="mono-chip">Index · Agent Feed</span> models a consensus-validated JSON API job — multiple validators fetch &amp; verify, no single oracle.</li>
+        <li><b>50% gas burn</b> — surfaced live as a burn counter in the terminal's HUD.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="row2">
+    <div>
+      <h2>Engineering</h2>
+      <ul>
+        <li><b>Real Solidity:</b> <span class="mono-chip">OrderBook.sol</span> — price-time priority via intrusive doubly-linked list (O(1) cancel), bounded matching loop, slippage-guarded market orders, OpenZeppelin, full NatSpec. Native-SOMI variant included. Foundry tests cover rest / match / price improvement / cancel / slippage revert.</li>
+        <li><b>One-seam architecture:</b> the UI talks to a single <span class="mono-chip">OrderBookClient</span> interface. The demo runs <span class="mono-chip">MockClient</span>; swapping to <span class="mono-chip">ChainClient</span> (viem + wagmi v2) is the only change to go live.</li>
+        <li><b>All amounts are bigint</b> base units — no float math anywhere near money.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Architecture</h2>
+      <div class="arch">
+        <div class="arch-box">trading terminal<small>book · chart · entry · positions · PnL</small></div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-box hl">interface OrderBookClient<small>getOrderBook · placeLimit · cancel · subscribe</small></div>
+        <div class="arch-arrow">↓ one of ↓</div>
+        <div class="arch-split">
+          <div class="arch-box">MockClient<small>in-memory engine (demo)</small></div>
+          <div class="arch-box">ChainClient<small>viem · wagmi · WS events</small></div>
+        </div>
+        <div class="arch-arrow">↓</div>
+        <div class="arch-box">OrderBook.sol on Somnia<small>matching &amp; settlement in consensus</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <h2>Try it (2 minutes)</h2>
+    <ul>
+      <li>Open the terminal — a guided demo auto-plays: maker vs taker, price-time priority, a reactive stop firing with no keeper, fee/rebate economics.</li>
+      <li>Hit <b>⚡ Flood</b> — hundreds of orders/sec through the book; the UI doesn't blink, and on Somnia the chain wouldn't either.</li>
+      <li>Flip <b>DEMO → LIVE</b> — connect a real wallet; it switches to Somnia (5031) or Shannon (50312) and reads your actual balance.</li>
+      <li>Open <b>How it works</b> — full architecture, lifecycle, and the contract source, in the app.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <span>dreamdex — demo built with the OrderBookClient seam; MockClient → ChainClient is the only change to trade on Somnia.</span>
+    <span>docs.somnia.network</span>
+  </footer>
+</div>
+</body>
+</html>
